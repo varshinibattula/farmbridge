@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FarmBridge - Shop</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div id="nb"></div><div id="toasts"></div>
+
+<div class="section">
+  <p style="color:var(--txt3);font-size:.88rem;margin-bottom:20px" id="browseLabel"></p>
+  <div class="search-wrap">
+    <div class="search-box" style="max-width:none">
+      <span style="color:var(--txt3)">🔍</span>
+      <input type="text" id="searchInput" placeholder="" oninput="onSearch()">
+    </div>
+    <button class="btn btn-outline btn-sm" style="white-space:nowrap">⚙️ Filters</button>
+  </div>
+  <div class="filter-chips" id="catChips"></div>
+  <p id="showCount" style="font-size:.84rem;color:var(--txt3);margin-bottom:20px"></p>
+  <div class="products-grid" id="grid"></div>
+</div>
+
+<div id="cartBar" style="position:fixed;bottom:24px;right:24px;background:var(--g900);color:#fff;padding:13px 22px;border-radius:14px;box-shadow:var(--shadow-lg);font-weight:600;cursor:pointer;z-index:100;display:none;align-items:center;gap:10px" onclick="location.href='cart.html'">
+  🛒 <span id="cartBarCount">0</span> <span id="cartBarLabel">items · View Cart →</span>
+</div>
+
+<script src="../js/main.js"></script>
+<script>
+/* =================================================================
+   TRANSLATION MAPS
+   For pre-loaded sample products: exact name translations.
+   For ANY new product a farmer adds: falls back to the original name.
+   Farmer name always comes from the DB (p.farmer_name) — NEVER hardcoded.
+   ================================================================= */
+
+const PROD_NAMES = {
+  en:{},  /* English = original name always */
+  te:{
+    /* Vegetables */
+    'Organic Tomatoes':'సేంద్రీయ టమాటాలు',
+    'Organic Potatoes':'సేంద్రీయ బంగాళాదుంపలు',
+    'Fresh Onions':'తాజా ఉల్లిపాయలు',
+    'Green Chillies':'పచ్చి మిర్చి',
+    'Brinjal / Eggplant':'వంకాయ',
+    'Fresh Spinach':'తాజా పాలకూర',
+    'Lady Finger / Okra':'బెండకాయ',
+    'Bitter Gourd':'కాకరకాయ',
+    'Ridge Gourd':'బీరకాయ',
+    'Bottle Gourd':'సొరకాయ',
+    'Carrot':'క్యారెట్',
+    'Beetroot':'బీట్రూట్',
+    'Cabbage':'క్యాబేజీ',
+    'Cauliflower':'కాలీఫ్లవర్',
+    'Pumpkin':'గుమ్మడికాయ',
+    /* Fruits */
+    'Alphonso Mangoes':'అల్ఫాన్సో మామిడిపళ్ళు',
+    'Fresh Bananas':'తాజా అరటిపళ్ళు',
+    'Sweet Guava':'తీపి జామపళ్ళు',
+    'Papaya':'బొప్పాయి',
+    'Watermelon':'పుచ్చకాయ',
+    'Grapes':'ద్రాక్షపళ్ళు',
+    'Pomegranate':'దానిమ్మపండు',
+    'Coconut':'కొబ్బరికాయ',
+    'Sweet Lime':'బత్తాయి',
+    'Orange':'నారింజ',
+    'Pineapple':'అనాస',
+    /* Pulses */
+    'Toor Dal':'కందిపప్పు',
+    'Moong Dal':'పెసలు',
+    'Chana Dal':'శనగపప్పు',
+    'Masoor Dal':'మసూర్ పప్పు',
+    'Urad Dal':'మినపప్పు',
+    'Rajma':'రాజ్మా',
+    'Green Peas':'పచ్చి బఠాణీలు',
+    /* Dairy */
+    'Fresh Cow Milk':'తాజా ఆవు పాలు',
+    'Desi Ghee':'స్వచ్ఛమైన నెయ్యి',
+    'Farm Curd / Yogurt':'పెరుగు',
+    'Paneer':'పనీర్',
+    'Buttermilk':'మజ్జిగ',
+    /* Grains */
+    'Sona Masuri Rice':'సోనా మసూరి బియ్యం',
+    'Wheat Flour (Atta)':'గోధుమ పిండి',
+    'Jowar / Sorghum':'జొన్నలు',
+    'Bajra / Pearl Millet':'సజ్జలు',
+    'Ragi':'రాగులు',
+    'Maize / Corn':'మొక్కజొన్న',
+    /* Others */
+    'Raw Turmeric':'పసుపు కొమ్ము',
+    'Organic Honey':'సేంద్రీయ తేనె',
+    'Dry Red Chillies':'ఎండు మిర్చి',
+    'Coriander Seeds':'ధనియాలు',
+    'Cumin Seeds':'జీలకర్ర',
+    'Ginger':'అల్లం',
+    'Garlic':'వెల్లుల్లి',
+    'Chicken':'చికెన్',
+  },
+  hi:{
+    /* Vegetables */
+    'Organic Tomatoes':'जैविक टमाटर',
+    'Organic Potatoes':'जैविक आलू',
+    'Fresh Onions':'ताज़े प्याज़',
+    'Green Chillies':'हरी मिर्च',
+    'Brinjal / Eggplant':'बैंगन',
+    'Fresh Spinach':'ताज़ा पालक',
+    'Lady Finger / Okra':'भिंडी',
+    'Bitter Gourd':'करेला',
+    'Ridge Gourd':'तोरई',
+    'Bottle Gourd':'लौकी',
+    'Carrot':'गाजर',
+    'Beetroot':'चुकंदर',
+    'Cabbage':'पत्तागोभी',
+    'Cauliflower':'फूलगोभी',
+    'Pumpkin':'कद्दू',
+    /* Fruits */
+    'Alphonso Mangoes':'अल्फांसो आम',
+    'Fresh Bananas':'ताज़े केले',
+    'Sweet Guava':'मीठा अमरूद',
+    'Papaya':'पपीता',
+    'Watermelon':'तरबूज़',
+    'Grapes':'अंगूर',
+    'Pomegranate':'अनार',
+    'Coconut':'नारियल',
+    'Sweet Lime':'मौसमी',
+    'Orange':'संतरा',
+    'Pineapple':'अनानास',
+    /* Pulses */
+    'Toor Dal':'तूर दाल',
+    'Moong Dal':'मूंग दाल',
+    'Chana Dal':'चना दाल',
+    'Masoor Dal':'मसूर दाल',
+    'Urad Dal':'उड़द दाल',
+    'Rajma':'राजमा',
+    'Green Peas':'हरी मटर',
+    /* Dairy */
+    'Fresh Cow Milk':'ताज़ा गाय का दूध',
+    'Desi Ghee':'देसी घी',
+    'Farm Curd / Yogurt':'दही',
+    'Paneer':'पनीर',
+    'Buttermilk':'छाछ',
+    /* Grains */
+    'Sona Masuri Rice':'सोना मसूरी चावल',
+    'Wheat Flour (Atta)':'गेहूँ का आटा',
+    'Jowar / Sorghum':'ज्वार',
+    'Bajra / Pearl Millet':'बाजरा',
+    'Ragi':'रागी',
+    'Maize / Corn':'मक्का',
+    /* Others */
+    'Raw Turmeric':'कच्ची हल्दी',
+    'Organic Honey':'जैविक शहद',
+    'Dry Red Chillies':'सूखी लाल मिर्च',
+    'Coriander Seeds':'धनिया',
+    'Cumin Seeds':'जीरा',
+    'Ginger':'अदरक',
+    'Garlic':'लहसुन',
+    'Chicken':'चिकन'
+  }
+};
+
+const SEASON_TR = {
+  en:{'All Year':'All Year','Summer':'Summer','Winter':'Winter','Monsoon':'Monsoon','Spring':'Spring'},
+  te:{'All Year':'సంవత్సరమంతా','Summer':'వేసవి','Winter':'శీతాకాలం','Monsoon':'వర్షాకాలం','Spring':'వసంతం'},
+  hi:{'All Year':'पूरे साल','Summer':'गर्मी','Winter':'सर्दी','Monsoon':'बरसात','Spring':'बसंत'}
+};
+
+const CAT_TR = {
+  en:{All:'All',Vegetables:'Vegetables',Fruits:'Fruits',Pulses:'Pulses',Dairy:'Dairy',Grains:'Grains',Others:'Others'},
+  te:{All:'అన్నీ',Vegetables:'కూరగాయలు',Fruits:'పళ్ళు',Pulses:'పప్పులు',Dairy:'పాల ఉత్పత్తులు',Grains:'ధాన్యాలు',Others:'ఇతరాలు'},
+  hi:{All:'सभी',Vegetables:'सब्ज़ियाँ',Fruits:'फल',Pulses:'दालें',Dairy:'डेयरी',Grains:'अनाज',Others:'अन्य'}
+};
+
+const CAT_EMOJIS = {All:'',Vegetables:'🥦',Fruits:'🍎',Pulses:'🫘',Dairy:'🥛',Grains:'🌾',Others:'🧺'};
+
+/* ── Translation helpers ── */
+/* Product name: look up dictionary first; if not found, return original name as-is */
+function pName(p) {
+  if (_lang === 'en') return p.name;
+  return PROD_NAMES[_lang]?.[p.name] || p.name;  /* fallback = original name */
+}
+const sTr = s => SEASON_TR[_lang]?.[s] || s;
+const cTr = c => CAT_TR[_lang]?.[c] || c;
+
+/* ── PAGE STATE ── */
+const user = getUser();
+let curCat = new URLSearchParams(location.search).get('cat') || 'All';
+let curSearch = '';
+let allProds = [];
+let cartTotal = 0;
+
+/* ── INIT ── */
+document.getElementById('nb').innerHTML = buildNav('buyer');
+translatePage();
+loadNotifBadge();
+loadCartBadge();
+rebuildChips();
+updateStatic();
+
+/* Language change — use event listener, NEVER override setLang */
+document.addEventListener('langchange', () => {
+  rebuildChips();   /* redraw category chips in new language */
+  renderGrid();     /* redraw all product cards in new language */
+  updateStatic();   /* update search placeholder, browse label, cart label */
+});
+
+loadProds();
+initCart();
+
+/* ── FUNCTIONS ── */
+function updateStatic() {
+  document.getElementById('searchInput').placeholder = t('searchPlaceholder');
+  const cartLbls = {en:'items · View Cart →', te:'వస్తువులు · కార్ట్ చూడు →', hi:'सामान · कार्ट देखें →'};
+  document.getElementById('cartBarLabel').textContent = cartLbls[_lang] || cartLbls.en;
+  if (allProds.length) {
+    const tmpl = {
+      en: n => `Browse ${n} products from local farmers`,
+      te: n => `స్థానిక రైతుల నుండి ${n} ఉత్పత్తులు`,
+      hi: n => `स्थानीय किसानों से ${n} उत्पाद`
+    };
+    document.getElementById('browseLabel').textContent = (tmpl[_lang] || tmpl.en)(allProds.length);
+  }
+}
+
+function rebuildChips() {
+  const cats = ['All','Vegetables','Fruits','Pulses','Dairy','Grains','Others'];
+  document.getElementById('catChips').innerHTML = cats.map(c =>
+    `<button class="chip${curCat===c?' active':''}" onclick="filterCat('${c}',this)">
+       ${CAT_EMOJIS[c] ? CAT_EMOJIS[c]+' ' : ''}${cTr(c)}
+     </button>`
+  ).join('');
+}
+
+async function loadProds() {
+  try {
+    /* Cache-bust so updated images / new products always load fresh */
+    allProds = await apiFetch('/products?_t=' + Date.now());
+    updateStatic();
+    renderGrid();
+  } catch (err) {
+    document.getElementById('grid').innerHTML = `
+      <div class="empty" style="grid-column:1/-1">
+        <div class="empty-icon">❌</div>
+        <div class="empty-title">Could not connect to server</div>
+        <p class="empty-text">Make sure the backend is running:<br><b>cd backend → node server.js</b></p>
+      </div>`;
+  }
+}
+
+function getFiltered() {
+  let items = [...allProds];
+  if (curCat !== 'All') items = items.filter(p => p.category === curCat);
+  if (curSearch) {
+    const q = curSearch.toLowerCase();
+    items = items.filter(p =>
+      p.name.toLowerCase().includes(q) ||
+      pName(p).toLowerCase().includes(q) ||
+      (p.farmer_name || '').toLowerCase().includes(q) ||
+      p.category.toLowerCase().includes(q) ||
+      (p.tags || '').toLowerCase().includes(q)
+    );
+  }
+  return items;
+}
+
+function renderGrid() {
+  const items = getFiltered();
+  const stmpl = {
+    en: n => `Showing ${n} products`,
+    te: n => `${n} ఉత్పత్తులు చూపిస్తున్నది`,
+    hi: n => `${n} उत्पाद दिखाए जा रहे हैं`
+  };
+  document.getElementById('showCount').textContent = (stmpl[_lang] || stmpl.en)(items.length);
+
+  const el = document.getElementById('grid');
+  if (!items.length) {
+    const noMap = {en:'No products found', te:'ఉత్పత్తులు కనుగొనబడలేదు', hi:'कोई उत्पाद नहीं मिला'};
+    el.innerHTML = `<div class="empty" style="grid-column:1/-1">
+      <div class="empty-icon">🔍</div>
+      <div class="empty-title">${noMap[_lang]||noMap.en}</div></div>`;
+    return;
+  }
+
+  el.innerHTML = items.map(p => {
+    /* ── IMAGE: always use exactly what's in the database ── */
+    const imgSrc  = (p.image_url && p.image_url.trim()) ? p.image_url.trim() : defImg(p.category);
+    const fallback = defImg(p.category);
+
+    /* ── NAME: translated if known, otherwise show original name ── */
+    const displayName = pName(p);
+
+    /* ── FARMER: ALWAYS use the real farmer name from the database ──
+       p.farmer_name comes directly from the JOIN in the API query.
+       This means if a farmer named "Krishna" adds a product,
+       it shows "Krishna" — never a hardcoded random name.           */
+    const displayFarmer = p.farmer_name || 'Local Farmer';
+
+    return `
+    <div class="product-card">
+      <div class="product-img-wrap">
+        <img class="product-img"
+             src="${imgSrc}"
+             alt="${displayName}"
+             onerror="if(this.src!=='${fallback}')this.src='${fallback}'">
+        <div class="product-badges">
+          <span class="badge ${p.stock_quantity>0 ? 'badge-green' : 'badge-red'}">
+            ${p.stock_quantity>0 ? t('inStock') : t('outOfStock')}
+          </span>
+          <span class="badge badge-yellow">${sTr(p.season)}</span>
+        </div>
+        <span class="badge-cat">${cTr(p.category)}</span>
+      </div>
+      <div class="product-body">
+        <div class="product-name">${displayName}</div>
+        <div class="product-farmer">📍 ${displayFarmer}</div>
+        <div class="product-footer">
+          <div class="product-price">₹${p.price}<span>/${p.unit}</span></div>
+          ${p.stock_quantity > 0
+            ? `<button class="add-btn" onclick="addCart(${p.id},'${displayName.replace(/'/g,"\\'")}')">🛒 ${t('addToCart')}</button>`
+            : `<span class="out-label">${t('outOfStock')}</span>`
+          }
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function filterCat(cat, btn) {
+  curCat = cat;
+  document.querySelectorAll('#catChips .chip').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderGrid();
+}
+
+let searchTimer;
+function onSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    curSearch = document.getElementById('searchInput').value.trim();
+    renderGrid();
+  }, 280);
+}
+
+async function addCart(pid, pname) {
+  if (!user) { location.href = '/login.html'; return; }
+  if (user.role === 'farmer') { toast('Please log in as a buyer to purchase', 'err'); return; }
+  try {
+    await apiFetch('/orders/cart', { method:'POST', body: JSON.stringify({ product_id: pid, quantity: 1 }) });
+    cartTotal++;
+    document.getElementById('cartBarCount').textContent = cartTotal;
+    document.getElementById('cartBar').style.display = 'flex';
+    const dot = document.getElementById('cartDot');
+    if (dot) { dot.style.display = 'flex'; dot.textContent = cartTotal > 9 ? '9+' : cartTotal; }
+    toast(pname + ' added to cart!');
+  } catch(e) { toast(e.message, 'err'); }
+}
+
+async function initCart() {
+  if (!user || user.role !== 'buyer') return;
+  try {
+    const items = await apiFetch('/orders/cart');
+    cartTotal = items.reduce((s, i) => s + i.quantity, 0);
+    if (cartTotal > 0) {
+      document.getElementById('cartBarCount').textContent = cartTotal;
+      document.getElementById('cartBar').style.display = 'flex';
+    }
+  } catch {}
+}
+</script>
+</body>
+</html>

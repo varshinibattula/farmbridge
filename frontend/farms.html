@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FarmBridge - Farms</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+.farms-hero{background:linear-gradient(135deg,var(--g900) 0%,var(--g700) 100%);padding:48px 40px 36px;text-align:center}
+.farms-hero h1{font-family:var(--font-display);font-size:clamp(1.8rem,4vw,2.8rem);color:#fff;margin-bottom:10px}
+.farms-hero p{color:rgba(255,255,255,.75);font-size:1rem;max-width:520px;margin:0 auto}
+
+.farms-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px;padding:0}
+.farm-card{background:#fff;border-radius:16px;box-shadow:var(--shadow);overflow:hidden;transition:var(--trans);cursor:pointer}
+.farm-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-lg)}
+.farm-card-header{background:linear-gradient(135deg,var(--g700),var(--g600));padding:28px 24px 20px;position:relative}
+.farm-avatar{width:64px;height:64px;background:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.8rem;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.farm-name{font-family:var(--font-display);font-size:1.2rem;color:#fff;font-weight:700;margin-bottom:4px}
+.farm-farmer{color:rgba(255,255,255,.8);font-size:.88rem}
+.farm-location{color:rgba(255,255,255,.7);font-size:.82rem;margin-top:4px}
+.farm-badge{position:absolute;top:16px;right:16px;background:rgba(255,255,255,.2);color:#fff;padding:4px 10px;border-radius:20px;font-size:.75rem;font-weight:600;backdrop-filter:blur(4px)}
+
+.farm-card-body{padding:20px 24px}
+.farm-stats{display:flex;gap:20px;margin-bottom:16px}
+.farm-stat{text-align:center}
+.farm-stat-num{font-size:1.3rem;font-weight:700;color:var(--g700);font-family:var(--font-display)}
+.farm-stat-label{font-size:.75rem;color:var(--txt3);margin-top:2px}
+
+.farm-cats{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}
+.farm-cat-chip{background:var(--g050);color:var(--g700);border:1px solid var(--g100);padding:3px 10px;border-radius:20px;font-size:.78rem;font-weight:500}
+
+.farm-products-preview{display:flex;gap:8px;overflow:hidden}
+.farm-thumb{width:52px;height:52px;border-radius:10px;object-fit:cover;background:var(--cream);border:2px solid var(--g100);flex-shrink:0;font-size:1.4rem;display:flex;align-items:center;justify-content:center}
+
+.farm-view-btn{display:block;text-align:center;margin-top:16px;padding:10px;background:var(--g050);border:1.5px solid var(--g100);border-radius:10px;color:var(--g700);font-weight:600;font-size:.88rem;transition:var(--trans);text-decoration:none}
+.farm-view-btn:hover{background:var(--g100);border-color:var(--g600)}
+
+/* Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:900;display:none;align-items:center;justify-content:center;padding:20px}
+.modal-overlay.open{display:flex}
+.modal{background:#fff;border-radius:20px;width:100%;max-width:720px;max-height:85vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal-header{background:linear-gradient(135deg,var(--g700),var(--g600));padding:28px;border-radius:20px 20px 0 0;position:sticky;top:0;z-index:1}
+.modal-close{position:absolute;top:16px;right:16px;background:rgba(255,255,255,.2);border:none;color:#fff;width:32px;height:32px;border-radius:50%;font-size:1.2rem;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.modal-body{padding:24px}
+.modal-products-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px}
+.modal-prod-card{border:1.5px solid var(--g100);border-radius:12px;overflow:hidden;transition:var(--trans)}
+.modal-prod-card:hover{border-color:var(--g500);transform:translateY(-2px)}
+.modal-prod-img{width:100%;height:110px;object-fit:cover;background:var(--cream);font-size:2.5rem;display:flex;align-items:center;justify-content:center}
+.modal-prod-body{padding:10px 12px}
+.modal-prod-name{font-weight:600;font-size:.88rem;color:var(--txt1);margin-bottom:4px}
+.modal-prod-price{color:var(--g700);font-weight:700;font-size:.95rem}
+.modal-prod-unit{color:var(--txt3);font-size:.78rem}
+.modal-prod-btn{display:block;margin-top:8px;padding:7px;background:var(--g600);color:#fff;border:none;border-radius:8px;font-size:.82rem;font-weight:600;cursor:pointer;width:100%;transition:var(--trans)}
+.modal-prod-btn:hover{background:var(--g700)}
+
+.search-farms{width:100%;max-width:480px;margin:0 auto 28px;display:block;padding:12px 18px;border:1.5px solid var(--g100);border-radius:12px;font-size:.95rem;outline:none;transition:var(--trans)}
+.search-farms:focus{border-color:var(--g500);box-shadow:0 0 0 3px rgba(82,183,136,.15)}
+
+.empty-farms{text-align:center;padding:60px 20px;color:var(--txt3)}
+.empty-farms-icon{font-size:3rem;margin-bottom:12px}
+</style>
+</head>
+<body>
+<div id="nb"></div><div id="toasts"></div>
+
+<div class="farms-hero">
+  <h1>🌾 Our Farms</h1>
+  <p>Meet the local farmers behind your food. Fresh produce, grown with care.</p>
+</div>
+
+<div class="section" style="background:var(--cream)">
+  <input type="text" class="search-farms" id="farmSearch" placeholder="🔍 Search farms or farmers…" oninput="filterFarms()">
+  <div class="farms-grid" id="farmsGrid">
+    <div class="empty-farms"><div class="empty-farms-icon">🌿</div><div>Loading farms…</div></div>
+  </div>
+</div>
+
+<!-- Farm Detail Modal -->
+<div class="modal-overlay" id="farmModal" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-header" id="modalHeader">
+      <button class="modal-close" onclick="closeFarmModal()">✕</button>
+      <div id="modalHeaderContent"></div>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script src="js/main.js"></script>
+<script>
+document.getElementById('nb').innerHTML = buildNav('public');
+translatePage();
+loadNotifBadge();
+
+let allFarms = [];
+
+function defEmoji(cat) {
+  const m = {Vegetables:'🥦',Fruits:'🍎',Pulses:'🫘',Dairy:'🥛',Grains:'🌾',Others:'🧺'};
+  return m[cat] || '🌿';
+}
+
+async function loadFarms() {
+  try {
+    const prods = await apiFetch('/products');
+    // Group products by farmer
+    const farmerMap = {};
+    prods.forEach(p => {
+      const key = p.farmer_id || p.farmer_name;
+      if (!farmerMap[key]) {
+        farmerMap[key] = {
+          farmer_id: p.farmer_id,
+          farmer_name: p.farmer_name,
+          farm_name: p.farm_name || (p.farmer_name + "'s Farm"),
+          location: p.location || 'Andhra Pradesh',
+          products: [],
+          categories: new Set()
+        };
+      }
+      farmerMap[key].products.push(p);
+      farmerMap[key].categories.add(p.category);
+    });
+    allFarms = Object.values(farmerMap);
+    renderFarms(allFarms);
+  } catch(e) {
+    document.getElementById('farmsGrid').innerHTML =
+      '<div class="empty-farms"><div class="empty-farms-icon">⚠️</div><div>Could not load farms. Please try again.</div></div>';
+  }
+}
+
+function renderFarms(farms) {
+  const grid = document.getElementById('farmsGrid');
+  if (!farms.length) {
+    grid.innerHTML = '<div class="empty-farms"><div class="empty-farms-icon">🌾</div><div>No farms found.</div></div>';
+    return;
+  }
+  grid.innerHTML = farms.map(f => {
+    const cats = [...f.categories];
+    const preview = f.products.slice(0, 3);
+    const avatarEmoji = cats.length ? defEmoji(cats[0]) : '🌱';
+    return `
+    <div class="farm-card" onclick="openFarm('${f.farmer_id}')">
+      <div class="farm-card-header">
+        <div class="farm-avatar">${avatarEmoji}</div>
+        <div class="farm-badge">${f.products.length} Products</div>
+        <div class="farm-name">${f.farm_name}</div>
+        <div class="farm-farmer">👨‍🌾 ${f.farmer_name}</div>
+        ${f.location ? `<div class="farm-location">📍 ${f.location}</div>` : ''}
+      </div>
+      <div class="farm-card-body">
+        <div class="farm-cats">
+          ${cats.map(c => `<span class="farm-cat-chip">${defEmoji(c)} ${c}</span>`).join('')}
+        </div>
+        <div class="farm-products-preview">
+          ${preview.map(p => {
+            if (p.image_url) {
+              return `<img class="farm-thumb" src="${p.image_url}" alt="${p.name}" onerror="this.style.display='none'">`;
+            }
+            return `<div class="farm-thumb">${defEmoji(p.category)}</div>`;
+          }).join('')}
+          ${f.products.length > 3 ? `<div class="farm-thumb" style="background:var(--g050);color:var(--g700);font-size:.8rem;font-weight:700">+${f.products.length-3}</div>` : ''}
+        </div>
+        <a class="farm-view-btn" onclick="event.stopPropagation();openFarm('${f.farmer_id}')">View Products →</a>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function filterFarms() {
+  const q = document.getElementById('farmSearch').value.toLowerCase();
+  if (!q) { renderFarms(allFarms); return; }
+  const filtered = allFarms.filter(f =>
+    f.farmer_name.toLowerCase().includes(q) ||
+    f.farm_name.toLowerCase().includes(q) ||
+    (f.location||'').toLowerCase().includes(q) ||
+    [...f.categories].some(c => c.toLowerCase().includes(q))
+  );
+  renderFarms(filtered);
+}
+
+function openFarm(farmerId) {
+  const farm = allFarms.find(f => f.farmer_id == farmerId);
+  if (!farm) return;
+  const cats = [...farm.categories];
+
+  document.getElementById('modalHeaderContent').innerHTML = `
+    <div style="display:flex;align-items:center;gap:16px">
+      <div style="width:56px;height:56px;background:rgba(255,255,255,.2);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.6rem">${cats.length?defEmoji(cats[0]):'🌱'}</div>
+      <div>
+        <div style="font-family:var(--font-display);font-size:1.3rem;color:#fff;font-weight:700">${farm.farm_name}</div>
+        <div style="color:rgba(255,255,255,.8);font-size:.9rem">👨‍🌾 ${farm.farmer_name}</div>
+        ${farm.location ? `<div style="color:rgba(255,255,255,.7);font-size:.82rem">📍 ${farm.location}</div>` : ''}
+      </div>
+    </div>`;
+
+  document.getElementById('modalBody').innerHTML = `
+    <div style="margin-bottom:18px">
+      <div style="font-weight:700;color:var(--txt1);margin-bottom:10px">Products (${farm.products.length})</div>
+      <div class="modal-products-grid">
+        ${farm.products.map(p => `
+          <div class="modal-prod-card">
+            ${p.image_url
+              ? `<img class="modal-prod-img" src="${p.image_url}" alt="${p.name}" onerror="this.outerHTML='<div class=modal-prod-img style=background:var(--cream)>${defEmoji(p.category)}</div>'">`
+              : `<div class="modal-prod-img">${defEmoji(p.category)}</div>`}
+            <div class="modal-prod-body">
+              <div class="modal-prod-name">${p.name}</div>
+              <div class="modal-prod-price">₹${p.price} <span class="modal-prod-unit">/${p.unit}</span></div>
+              <button class="modal-prod-btn" onclick="goShop('${p.category}')">Shop Now →</button>
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>`;
+
+  document.getElementById('farmModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function goShop(cat) {
+  location.href = 'buyer/shop.html?cat=' + encodeURIComponent(cat);
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('farmModal')) closeFarmModal();
+}
+function closeFarmModal() {
+  document.getElementById('farmModal').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+loadFarms();
+</script>
+</body>
+</html>

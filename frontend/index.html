@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FarmBridge - Farm to Table Marketplace</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+.features-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+</style>
+</head>
+<body>
+<div id="nb"></div>
+<div id="toasts"></div>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-content">
+    <div class="hero-badge">🌿 <span data-i18n="heroBadge">Farm-fresh produce, delivered to your door</span></div>
+    <h1 class="hero-title">
+      <span data-i18n="heroTitle">From the Farm,</span><br>
+      <span class="hero-title-green" data-i18n="heroGreen">Straight</span>
+      <span data-i18n="heroRest"> to Your Table</span>
+    </h1>
+    <p class="hero-subtitle" data-i18n="heroSub">
+      Connect directly with local farmers. Discover seasonal produce, support sustainable agriculture, and enjoy the freshest ingredients — no middlemen.
+    </p>
+    <div class="hero-btns">
+      <a href="buyer/shop.html" class="btn btn-primary btn-lg" data-i18n="shopFresh">Shop Fresh Produce →</a>
+      <a href="login.html?role=farmer" class="btn btn-ghost btn-lg" data-i18n="joinFarmer">Join as Farmer</a>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="section" style="background:#fff">
+  <div class="features-grid">
+    <div class="feat-card">
+      <div class="feat-icon">🤝</div>
+      <h3 class="feat-title" data-i18n="featTitle1">Direct from Farmers</h3>
+      <p class="feat-desc" data-i18n="featDesc1">Buy directly from local farmers. No middlemen, fair prices, freshest quality guaranteed.</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">🚚</div>
+      <h3 class="feat-title" data-i18n="featTitle2">Free Delivery</h3>
+      <p class="feat-desc" data-i18n="featDesc2">Free delivery on all orders to your doorstep, quickly and reliably.</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">🌱</div>
+      <h3 class="feat-title" data-i18n="featTitle3">100% Organic</h3>
+      <p class="feat-desc" data-i18n="featDesc3">Support sustainable farming. Naturally grown without harmful pesticides.</p>
+    </div>
+  </div>
+</section>
+
+<!-- CATEGORIES -->
+<section class="section" style="background:var(--cream);padding-bottom:20px">
+  <div class="section-header">
+    <div><h2 class="section-title" data-i18n="catTitle">Shop by Category</h2></div>
+    <a href="buyer/shop.html" class="btn btn-outline btn-sm">View All →</a>
+  </div>
+  <div class="cat-grid">
+    <a href="buyer/shop.html?cat=Vegetables" class="cat-card"><div class="cat-icon">🥦</div><div class="cat-name" data-i18n="vegetables">Vegetables</div></a>
+    <a href="buyer/shop.html?cat=Fruits"     class="cat-card"><div class="cat-icon">🍎</div><div class="cat-name" data-i18n="fruits">Fruits</div></a>
+    <a href="buyer/shop.html?cat=Pulses"     class="cat-card"><div class="cat-icon">🫘</div><div class="cat-name" data-i18n="pulses">Pulses</div></a>
+    <a href="buyer/shop.html?cat=Dairy"      class="cat-card"><div class="cat-icon">🥛</div><div class="cat-name" data-i18n="dairy">Dairy</div></a>
+    <a href="buyer/shop.html?cat=Grains"     class="cat-card"><div class="cat-icon">🌾</div><div class="cat-name" data-i18n="grains">Grains</div></a>
+    <a href="buyer/shop.html?cat=Others"     class="cat-card"><div class="cat-icon">🧺</div><div class="cat-name" data-i18n="others">Others</div></a>
+  </div>
+</section>
+
+<!-- FEATURED PRODUCTS -->
+<section class="section" style="background:var(--cream)">
+  <div class="section-header">
+    <div><h2 class="section-title">Featured Products</h2></div>
+    <a href="buyer/shop.html" class="btn btn-outline btn-sm">View All →</a>
+  </div>
+  <div class="products-grid" id="featured">
+    <div class="empty"><div class="empty-icon">🌿</div><div class="empty-title">Loading…</div></div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta">
+  <h2 data-i18n="ctaTitle">Are You a Farmer?</h2>
+  <p data-i18n="ctaSub">Join FarmBridge to sell your produce directly to customers.</p>
+  <div class="cta-btns">
+    <a href="login.html?role=farmer" class="btn btn-white btn-lg" data-i18n="startSelling">🌾 Start Selling Today</a>
+    <a href="buyer/shop.html" class="btn btn-ghost btn-lg" data-i18n="startShopping">🛒 Start Shopping</a>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer style="background:var(--g900);color:#fff;padding:28px 40px;text-align:center">
+  <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:6px">
+    <span style="font-size:1.4rem">🌱</span>
+    <span style="font-family:var(--font-display);font-size:1.2rem">FarmBridge</span>
+  </div>
+  <p style="opacity:.55;font-size:.82rem">Connecting farmers and buyers across Andhra Pradesh &amp; beyond</p>
+</footer>
+
+<script src="js/main.js"></script>
+<script>
+document.getElementById('nb').innerHTML = buildNav('public');
+translatePage();
+loadNotifBadge();
+
+async function loadFeatured() {
+  try {
+    const prods = await apiFetch('/products');
+    const el = document.getElementById('featured');
+    if (!prods.length) { el.innerHTML='<div class="empty"><div class="empty-icon">🌿</div><div class="empty-title">No products yet</div></div>'; return; }
+    el.innerHTML = prods.slice(0,4).map(p => `
+      <div class="product-card">
+        <div class="product-img-wrap">
+          <img class="product-img" src="${p.image_url||defImg(p.category)}" alt="${p.name}" onerror="this.src='${defImg(p.category)}'">
+          <div class="product-badges">
+            <span class="badge ${p.stock_quantity>0?'badge-green':'badge-red'}">${p.stock_quantity>0?t('inStock'):t('outOfStock')}</span>
+            <span class="badge badge-yellow">${p.season}</span>
+          </div>
+          <span class="badge-cat">${p.category}</span>
+        </div>
+        <div class="product-body">
+          <div class="product-name">${p.name}</div>
+          <div class="product-farmer">📍 ${p.farmer_name}</div>
+          <div class="product-footer">
+            <div class="product-price">₹${p.price}<span>/${p.unit}</span></div>
+            <button class="add-btn" onclick="location.href='/login.html'">🛒 ${t('addToCart')}</button>
+          </div>
+        </div>
+      </div>`).join('');
+  } catch {}
+}
+loadFeatured();
+</script>
+</body>
+</html>

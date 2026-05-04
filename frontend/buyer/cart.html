@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FarmBridge - Cart</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div id="nb"></div><div id="toasts"></div>
+
+<div class="section">
+  <h1 style="font-family:var(--font-display);font-size:1.9rem;margin-bottom:6px" data-i18n="cart">Cart</h1>
+  <p style="color:var(--txt3);font-size:.86rem;margin-bottom:24px" id="cartLabel"></p>
+
+  <div class="two-col" id="cartLayout">
+    <div id="cartItems">
+      <div class="empty"><div class="empty-icon">🛒</div><div class="empty-title">Loading…</div></div>
+    </div>
+    <div id="summaryWrap" style="display:none">
+      <div class="summary-box">
+        <div class="summary-title">🌱 <span data-i18n="orderSummary">Order Summary</span></div>
+        <div class="summary-row"><span>Subtotal (<span id="sCount">0</span> items)</span><span>₹<span id="sSubtotal">0</span></span></div>
+        <div class="summary-row"><span data-i18n="delivery">Delivery</span><span class="free" data-i18n="free">Free</span></div>
+        <div class="summary-divider"></div>
+        <div class="summary-total"><span data-i18n="total">Total</span><span class="grand">₹<span id="sTotal">0</span></span></div>
+        <a href="checkout.html" class="btn btn-primary btn-full" style="margin-top:20px" data-i18n="proceedCheckout">Proceed to Checkout →</a>
+        <a href="shop.html" class="btn btn-outline btn-full" style="margin-top:10px" data-i18n="continueShopping">Continue Shopping</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../js/main.js"></script>
+<script>
+const user=requireAuth('buyer');
+if(user){document.getElementById('nb').innerHTML=buildNav('buyer');translatePage();loadNotifBadge();loadCart();}
+
+let items=[];
+async function loadCart(){
+  try {
+    items=await apiFetch('/orders/cart');
+    render();
+  } catch(e){toast(e.message,'err');}
+}
+function render(){
+  const el=document.getElementById('cartItems');
+  if(!items.length){
+    el.innerHTML='<div class="empty"><div class="empty-icon">🛒</div><div class="empty-title">Your cart is empty</div><p class="empty-text">Browse and add products</p><a href="shop.html" class="btn btn-primary" style="margin-top:16px">Browse Products</a></div>';
+    document.getElementById('summaryWrap').style.display='none';
+    document.getElementById('cartLabel').textContent='';
+    return;
+  }
+  const total=items.reduce((s,i)=>s+i.price*i.quantity,0);
+  const count=items.reduce((s,i)=>s+i.quantity,0);
+  document.getElementById('cartLabel').textContent=count+' item(s) in your cart';
+  el.innerHTML=items.map(i=>`
+    <div class="cart-item">
+      <img class="ci-img" src="${i.image_url||defImg(i.category||'Vegetables')}" onerror="this.src='https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=200'">
+      <div class="ci-info">
+        <div class="ci-name">${i.name}</div>
+        <div class="ci-meta">${i.farmer_name} · ₹${i.price}/${i.unit}</div>
+      </div>
+      <div class="qty-ctrl">
+        <button class="qty-btn" onclick="updateQty(${i.id},${i.quantity-1})">−</button>
+        <span class="qty-val">${i.quantity}</span>
+        <button class="qty-btn" onclick="updateQty(${i.id},${i.quantity+1})">+</button>
+      </div>
+      <div class="ci-price">₹${(i.price*i.quantity).toFixed(2)}</div>
+      <button class="btn btn-danger btn-sm" onclick="removeItem(${i.id})">🗑️</button>
+    </div>`).join('');
+  document.getElementById('sCount').textContent=count;
+  document.getElementById('sSubtotal').textContent=total.toFixed(2);
+  document.getElementById('sTotal').textContent=total.toFixed(2);
+  document.getElementById('summaryWrap').style.display='block';
+}
+async function updateQty(id,qty){
+  try{await apiFetch('/orders/cart/'+id,{method:'PUT',body:JSON.stringify({quantity:qty})});await loadCart();}
+  catch(e){toast(e.message,'err');}
+}
+async function removeItem(id){
+  try{await apiFetch('/orders/cart/'+id,{method:'DELETE'});toast('Removed');await loadCart();}
+  catch(e){toast(e.message,'err');}
+}
+</script>
+</body>
+</html>

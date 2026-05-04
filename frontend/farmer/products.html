@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FarmBridge - My Products</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div id="nb"></div><div id="toasts"></div>
+
+<div class="section-sm" style="padding-bottom:0">
+  <div style="display:flex;align-items:center;justify-content:space-between">
+    <div>
+      <h1 style="font-family:var(--font-display);font-size:1.9rem" data-i18n="myProducts">My Products</h1>
+      <p style="color:var(--txt3);font-size:.86rem;margin-top:2px" id="prodCountLabel">Loading…</p>
+    </div>
+    <button class="btn btn-primary" onclick="openAdd()" data-i18n="addProduct">+ Add Product</button>
+  </div>
+</div>
+
+<div class="section" style="padding-top:20px" id="prodList"></div>
+
+<!-- ADD/EDIT MODAL -->
+<div class="overlay" id="modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <h2 class="modal-title" id="modalTitle" data-i18n="addNewProduct">Add New Product</h2>
+    <input type="hidden" id="editId">
+
+    <!-- Image -->
+    <div class="form-group">
+      <label class="form-label" data-i18n="productImage">Product Image</label>
+      <div class="img-drop" id="imgDrop" onclick="document.getElementById('imgFile').click()">
+        <img id="imgPrev" class="img-preview">
+        <div id="imgHint">
+          <div style="font-size:2rem;margin-bottom:8px">📷</div>
+          <div style="font-weight:600;font-size:.88rem" data-i18n="clickUpload">Click to upload image or drag &amp; drop</div>
+          <div style="font-size:.78rem;color:var(--txt3);margin-top:4px">Or paste a URL below</div>
+        </div>
+      </div>
+      <input type="file" id="imgFile" accept="image/*" style="display:none" onchange="previewFile(this)">
+      <input type="text" id="imgUrl" class="form-input" placeholder="https://… or paste image URL" oninput="previewUrl(this.value)">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" data-i18n="prodName">Product Name *</label>
+      <input type="text" id="pName" class="form-input" placeholder="e.g. Organic Tomatoes">
+    </div>
+    <div class="form-group">
+      <label class="form-label" data-i18n="prodDesc">Description</label>
+      <textarea id="pDesc" class="form-textarea" placeholder="Fresh tomatoes directly from farm…"></textarea>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" data-i18n="category">Category *</label>
+        <select id="pCat" class="form-select">
+          <option value="Vegetables">🥦 Vegetables</option>
+          <option value="Fruits">🍎 Fruits</option>
+          <option value="Pulses">🫘 Pulses</option>
+          <option value="Dairy">🥛 Dairy</option>
+          <option value="Grains">🌾 Grains</option>
+          <option value="Others">🧺 Others</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="unit">Unit *</label>
+        <select id="pUnit" class="form-select">
+          <option value="kg">kg</option>
+          <option value="g">grams</option>
+          <option value="litre">litre</option>
+          <option value="piece">piece</option>
+          <option value="dozen">dozen</option>
+          <option value="bundle">bundle</option>
+          <option value="500g">500g</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" data-i18n="price">Price (₹) *</label>
+        <input type="number" id="pPrice" class="form-input" placeholder="45" min="0" step="0.01">
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="stockQty">Stock Quantity *</label>
+        <input type="number" id="pStock" class="form-input" placeholder="50" min="0">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" data-i18n="season">Season</label>
+        <select id="pSeason" class="form-select">
+          <option>All Year</option><option>Summer</option><option>Winter</option>
+          <option>Monsoon</option><option>Spring</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="tags">Tags (comma-separated)</label>
+        <input type="text" id="pTags" class="form-input" placeholder="organic,fresh,local">
+      </div>
+    </div>
+    <div class="toggle-row">
+      <div class="toggle-label">
+        <div class="tl-title" data-i18n="available">Available for Purchase</div>
+        <div class="tl-sub" data-i18n="toggleSub">Toggle off to hide from buyers</div>
+      </div>
+      <label class="toggle"><input type="checkbox" id="pAvail" checked><span class="toggle-track"></span></label>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px">
+      <button class="btn btn-primary btn-full" id="saveBtn" onclick="saveProd()" data-i18n="saveProduct">Save Product</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/main.js"></script>
+<script>
+const user = requireAuth('farmer');
+if (user) { document.getElementById('nb').innerHTML=buildNav('farmer'); translatePage(); loadNotifBadge(); loadProds(); }
+
+let prods = [];
+
+async function loadProds() {
+  try {
+    prods = await apiFetch('/products/my');
+    document.getElementById('prodCountLabel').textContent = prods.length + ' products listed';
+    renderProds();
+  } catch(e) { toast(e.message,'err'); }
+}
+
+function renderProds() {
+  const el = document.getElementById('prodList');
+  if (!prods.length) {
+    el.innerHTML=`<div class="empty"><div class="empty-icon">📦</div><div class="empty-title" data-i18n="noProductsYet">No products yet</div>
+      <p class="empty-text">Start adding products to sell them to buyers</p>
+      <button class="btn btn-primary" onclick="openAdd()" style="margin-top:16px" data-i18n="addProduct">+ Add Product</button></div>`;
+    translatePage(); return;
+  }
+  el.innerHTML = prods.map(p=>`
+    <div class="pli">
+      <img class="pli-img" src="${p.image_url||defImg(p.category)}" onerror="this.src='${defImg(p.category)}'">
+      <div class="pli-info">
+        <div class="pli-name">${p.name}</div>
+        <div class="pli-meta">${p.category} · ${p.stock_quantity} ${t('inStock2')} · ${p.unit}</div>
+      </div>
+      <span class="badge ${p.stock_quantity>0&&p.is_available?'badge-green':'badge-red'}" style="margin-right:6px">
+        ${p.stock_quantity>0&&p.is_available?t('inStock'):t('outOfStock')}
+      </span>
+      <div class="pli-price">₹${p.price}/${p.unit}</div>
+      <div class="pli-actions">
+        <button class="btn btn-outline btn-sm" onclick="openEdit(${p.id})">✏️ Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="delProd(${p.id})">🗑️</button>
+      </div>
+    </div>`).join('');
+}
+
+function openAdd() {
+  clearForm();
+  document.getElementById('modalTitle').dataset.i18n='addNewProduct';
+  document.getElementById('modalTitle').textContent=t('addNewProduct');
+  document.getElementById('editId').value='';
+  document.getElementById('modal').classList.add('open');
+}
+function openEdit(id) {
+  const p=prods.find(x=>x.id===id); if(!p) return;
+  clearForm();
+  document.getElementById('modalTitle').dataset.i18n='editProduct';
+  document.getElementById('modalTitle').textContent=t('editProduct');
+  document.getElementById('editId').value=p.id;
+  document.getElementById('pName').value=p.name;
+  document.getElementById('pDesc').value=p.description||'';
+  document.getElementById('pCat').value=p.category;
+  document.getElementById('pUnit').value=p.unit;
+  document.getElementById('pPrice').value=p.price;
+  document.getElementById('pStock').value=p.stock_quantity;
+  document.getElementById('pSeason').value=p.season;
+  document.getElementById('pTags').value=p.tags||'';
+  document.getElementById('pAvail').checked=p.is_available;
+  document.getElementById('imgUrl').value=p.image_url||'';
+  if (p.image_url) previewUrl(p.image_url);
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+function clearForm() {
+  ['pName','pDesc','pPrice','pStock','pTags','imgUrl'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('imgPrev').style.display='none';
+  document.getElementById('imgHint').style.display='block';
+  document.getElementById('pAvail').checked=true;
+  document.getElementById('pCat').value='Vegetables';
+  document.getElementById('pUnit').value='kg';
+  document.getElementById('pSeason').value='All Year';
+}
+function previewFile(inp) {
+  if (inp.files[0]) {
+    const r=new FileReader(); r.onload=e=>{
+      document.getElementById('imgPrev').src=e.target.result;
+      document.getElementById('imgPrev').style.display='block';
+      document.getElementById('imgHint').style.display='none';
+      document.getElementById('imgUrl').value=e.target.result;
+    }; r.readAsDataURL(inp.files[0]);
+  }
+}
+function previewUrl(url) {
+  if (url) {
+    document.getElementById('imgPrev').src=url;
+    document.getElementById('imgPrev').style.display='block';
+    document.getElementById('imgHint').style.display='none';
+  }
+}
+async function saveProd() {
+  const eid=document.getElementById('editId').value;
+  const data={
+    name:document.getElementById('pName').value.trim(),
+    description:document.getElementById('pDesc').value.trim(),
+    category:document.getElementById('pCat').value,
+    unit:document.getElementById('pUnit').value,
+    price:parseFloat(document.getElementById('pPrice').value),
+    stock_quantity:parseInt(document.getElementById('pStock').value)||0,
+    season:document.getElementById('pSeason').value,
+    tags:document.getElementById('pTags').value.trim(),
+    image_url:document.getElementById('imgUrl').value.trim(),
+    is_available:document.getElementById('pAvail').checked
+  };
+  if (!data.name||!data.price||isNaN(data.price)) return toast('Name and price required','err');
+  const btn=document.getElementById('saveBtn'); btn.textContent='Saving…'; btn.disabled=true;
+  try {
+    if (eid) { await apiFetch('/products/'+eid,{method:'PUT',body:JSON.stringify(data)}); toast('Product updated!'); }
+    else { await apiFetch('/products',{method:'POST',body:JSON.stringify(data)}); toast('Product added!'); }
+    closeModal(); loadProds();
+  } catch(e) { toast(e.message,'err'); }
+  btn.textContent=t('saveProduct'); btn.disabled=false;
+}
+async function delProd(id) {
+  if (!confirm('Delete this product?')) return;
+  try { await apiFetch('/products/'+id,{method:'DELETE'}); toast('Deleted'); loadProds(); }
+  catch(e) { toast(e.message,'err'); }
+}
+</script>
+</body>
+</html>

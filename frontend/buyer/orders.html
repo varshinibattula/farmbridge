@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FarmBridge - My Orders</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div id="nb"></div><div id="toasts"></div>
+
+<div class="section">
+  <div style="margin-bottom:24px">
+    <h1 style="font-family:var(--font-display);font-size:1.9rem" id="pageTitle"></h1>
+    <p style="color:var(--txt3);font-size:.86rem;margin-top:2px" id="pageSub"></p>
+  </div>
+  <div id="ordersList"></div>
+</div>
+
+<script src="../js/main.js"></script>
+<script>
+const user=requireAuth('buyer');
+if(user){
+  document.getElementById('nb').innerHTML=buildNav('buyer');
+  translatePage(); loadNotifBadge(); loadCartBadge();
+  setPageText(); loadOrders();
+}
+
+function setPageText(){
+  const titleMap={en:'My Orders',te:'నా ఆర్డర్లు',hi:'मेरे ऑर्डर'};
+  const subMap={en:'Track and manage your orders from local farms',te:'స్థానిక పొలాల నుండి మీ ఆర్డర్లు ట్రాక్ చేయండి',hi:'स्थानीय खेतों से अपने ऑर्डर ट्रैक करें'};
+  document.getElementById('pageTitle').textContent=titleMap[_lang]||titleMap.en;
+  document.getElementById('pageSub').textContent=subMap[_lang]||subMap.en;
+}
+
+/* Re-render on language switch */
+
+document.addEventListener("langchange", () => { setPageText(); renderOrders(); });
+
+const STATUS_TR={
+  en:{Pending:'Pending',Confirmed:'Confirmed',Processing:'Processing',Shipped:'Shipped',Delivered:'Delivered',Cancelled:'Cancelled'},
+  te:{Pending:'పెండింగ్',Confirmed:'నిర్ధారించబడింది',Processing:'ప్రాసెసింగ్',Shipped:'పంపబడింది',Delivered:'డెలివరీ అయింది',Cancelled:'రద్దు'},
+  hi:{Pending:'लंबित',Confirmed:'पुष्टि',Processing:'प्रक्रिया',Shipped:'भेजा गया',Delivered:'पहुंचा दिया',Cancelled:'रद्द'}
+};
+
+let allOrders=[];
+async function loadOrders(){
+  try{
+    allOrders=await apiFetch('/orders/my');
+    renderOrders();
+  }catch(e){toast(e.message,'err');}
+}
+
+function renderOrders(){
+  const el=document.getElementById('ordersList');
+  const noMap={en:'No orders yet',te:'ఆర్డర్లు లేవు',hi:'कोई ऑर्डर नहीं'};
+  const browseMap={en:'Browse Products',te:'ఉత్పత్తులు చూడు',hi:'उत्पाद देखें'};
+
+  if(!allOrders.length){
+    el.innerHTML=`<div class="empty">
+      <div class="empty-icon">🛒</div>
+      <div class="empty-title">${noMap[_lang]||noMap.en}</div>
+      <p class="empty-text">${{en:'Start shopping to place your first order',te:'మీ మొదటి ఆర్డర్ పెట్టడానికి షాపింగ్ ప్రారంభించండి',hi:'पहला ऑर्डर देने के लिए खरीदारी करें'}[_lang]||''}</p>
+      <a href="shop.html" class="btn btn-primary" style="margin-top:16px">${browseMap[_lang]||browseMap.en}</a>
+    </div>`;
+    return;
+  }
+
+  const stepLabels={
+    en:['Pending','Confirmed','Processing','Shipped','Delivered'],
+    te:['పెండింగ్','నిర్ధారణ','ప్రాసెస్','పంపింది','డెలివరీ'],
+    hi:['लंबित','पुष्टि','प्रक्रिया','भेजा','पहुंचा']
+  };
+
+  el.innerHTML=allOrders.map(o=>{
+    const statusTr=STATUS_TR[_lang]?.[o.status]||o.status;
+    const steps=['Pending','Confirmed','Processing','Shipped','Delivered'];
+    const curIdx=steps.indexOf(o.status);
+    const labels=stepLabels[_lang]||stepLabels.en;
+    const farmerLbl={en:'Farmer',te:'రైతు',hi:'किसान'}[_lang]||'Farmer';
+    const addrLbl={en:'Delivery Address',te:'డెలివరీ చిరునామా',hi:'डिलीवरी पता'}[_lang]||'Delivery Address';
+
+    return `
+    <div class="order-card" style="border-left-color:${statusColor(o.status)}">
+      <div class="oc-head">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span class="oc-id">Order #${o.id}</span>
+          <span class="status s-${o.status}">${statusTr}</span>
+          <span class="oc-date">📅 ${new Date(o.created_at).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}</span>
+        </div>
+        <span class="oc-amount">₹${parseFloat(o.total_amount).toFixed(2)}</span>
+      </div>
+      <div class="oc-buyer" style="margin-bottom:14px">🌾 ${farmerLbl}: ${o.farmer_name}</div>
+
+      <!-- Items -->
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+        ${(o.items||[]).map(i=>`
+          <div style="display:flex;align-items:center;gap:8px;background:var(--cream);padding:8px 12px;border-radius:10px">
+            <img src="${i.image_url||'https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=100'}"
+                 style="width:38px;height:38px;border-radius:7px;object-fit:cover"
+                 onerror="this.src='https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=100'">
+            <div>
+              <div style="font-size:.85rem;font-weight:600">${i.name}</div>
+              <div style="font-size:.76rem;color:var(--txt3)">${i.quantity} × ₹${i.price_at_order}</div>
+            </div>
+          </div>`).join('')}
+      </div>
+
+      <div style="font-size:.82rem;color:var(--txt3);margin-bottom:14px">📍 ${addrLbl}: ${o.delivery_address}</div>
+
+      <!-- Progress bar -->
+      ${o.status!=='Cancelled'?`
+      <div style="display:flex;justify-content:space-between;margin-top:4px">
+        ${steps.map((s,i)=>{
+          const done=i<=curIdx;
+          return `<div style="text-align:center;flex:1">
+            <div style="width:26px;height:26px;border-radius:50%;margin:0 auto 5px;display:flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:700;background:${done?'var(--g600)':'#e5e7eb'};color:${done?'#fff':'#9ca3af'}">
+              ${done?'✓':i+1}
+            </div>
+            <div style="font-size:.68rem;color:${done?'var(--g600)':'var(--txt4)'};font-weight:${done?'600':'400'}">${labels[i]}</div>
+          </div>`;
+        }).join('')}
+      </div>`:`<div style="font-size:.84rem;color:#c0392b;font-weight:600">⚠️ ${STATUS_TR[_lang]?.Cancelled||'Cancelled'}</div>`}
+    </div>`;
+  }).join('');
+}
+</script>
+</body>
+</html>

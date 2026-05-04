@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FarmBridge - Incoming Orders</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div id="nb"></div><div id="toasts"></div>
+
+<div class="section">
+  <div style="margin-bottom:24px">
+    <h1 style="font-family:var(--font-display);font-size:1.9rem" data-i18n="incomingOrders">Incoming Orders</h1>
+    <p style="color:var(--txt3);font-size:.86rem;margin-top:2px" data-i18n="incomingOrdersSub">Manage and fulfill orders from buyers</p>
+  </div>
+
+  <!-- Filter tabs -->
+  <div class="filter-chips" id="filterChips">
+    <button class="chip active" onclick="filter('All',this)" data-i18n="allOrders">All Orders</button>
+    <button class="chip" onclick="filter('Pending',this)">Pending</button>
+    <button class="chip" onclick="filter('Confirmed',this)" data-i18n="confirmed">Confirmed</button>
+    <button class="chip" onclick="filter('Processing',this)" data-i18n="processing">Processing</button>
+    <button class="chip" onclick="filter('Shipped',this)" data-i18n="shipped">Shipped</button>
+    <button class="chip" onclick="filter('Delivered',this)" data-i18n="delivered">Delivered</button>
+    <button class="chip" onclick="filter('Cancelled',this)" data-i18n="cancelled">Cancelled</button>
+  </div>
+
+  <div id="ordersList"></div>
+</div>
+
+<script src="../js/main.js"></script>
+<script>
+const user = requireAuth('farmer');
+if (user) { document.getElementById('nb').innerHTML=buildNav('farmer'); translatePage(); loadNotifBadge(); loadOrders(); }
+
+let allOrders=[]; let curFilter='All';
+
+async function loadOrders() {
+  try {
+    allOrders = await apiFetch('/orders/incoming');
+    render();
+  } catch(e) { toast(e.message,'err'); }
+}
+
+function filter(s,btn) {
+  curFilter=s;
+  document.querySelectorAll('#filterChips .chip').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+
+function render() {
+  const list = curFilter==='All' ? allOrders : allOrders.filter(o=>o.status===curFilter);
+  const el=document.getElementById('ordersList');
+  if (!list.length) { el.innerHTML='<div class="empty"><div class="empty-icon">🛒</div><div class="empty-title" data-i18n="noOrdersYet">No orders yet</div></div>'; translatePage(); return; }
+  el.innerHTML = list.map(o=>`
+    <div class="order-card" style="border-left-color:${statusColor(o.status)}">
+      <div class="oc-head" style="flex-wrap:wrap;gap:10px">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span class="oc-id">Order #${o.id}</span>
+          <span class="status s-${o.status}">${o.status}</span>
+          <span class="oc-date">📅 ${new Date(o.created_at).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="oc-amount">₹${parseFloat(o.total_amount).toFixed(2)}</span>
+          ${actionBtns(o)}
+        </div>
+      </div>
+      <div class="oc-buyer" style="margin:8px 0 14px">👤 ${o.buyer_name}</div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+        <div>
+          <div style="font-weight:700;font-size:.82rem;color:var(--txt3);margin-bottom:10px;text-transform:uppercase;letter-spacing:.04em" data-i18n="items">Items</div>
+          ${(o.items||[]).map(i=>`
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+              <img src="${i.image_url||'https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=100'}"
+                   style="width:44px;height:44px;border-radius:9px;object-fit:cover;background:var(--cream)"
+                   onerror="this.src='https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=100'">
+              <div style="flex:1"><div style="font-size:.87rem;font-weight:600">${i.name}</div>
+              <div style="font-size:.78rem;color:var(--txt3)">${i.quantity} × ₹${i.price_at_order}</div></div>
+              <div style="font-weight:700;color:var(--g600);font-size:.9rem">₹${(i.quantity*i.price_at_order).toFixed(2)}</div>
+            </div>`).join('')}
+        </div>
+        <div>
+          <div style="font-weight:700;font-size:.82rem;color:var(--txt3);margin-bottom:10px;text-transform:uppercase;letter-spacing:.04em" data-i18n="buyerInfo">Buyer Information</div>
+          <div style="font-weight:600;font-size:.88rem">${o.buyer_name}</div>
+          <div style="font-size:.8rem;color:var(--txt3);margin-bottom:12px">${o.buyer_email}</div>
+          <div style="font-weight:700;font-size:.82rem;color:var(--txt3);margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em" data-i18n="deliveryAddr">Delivery Address</div>
+          <div style="font-size:.88rem;color:var(--txt2)">${o.delivery_address}</div>
+          ${o.order_notes?`<div style="font-size:.8rem;color:var(--txt3);margin-top:6px">📝 ${o.order_notes}</div>`:''}
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function actionBtns(o) {
+  if (o.status==='Delivered'||o.status==='Cancelled') return '';
+  const map = {
+    Pending:   `<button class="btn btn-primary btn-sm" onclick="setStatus(${o.id},'Confirmed')">${t('confirmOrder')}</button>`,
+    Confirmed: `<button class="btn btn-primary btn-sm" onclick="setStatus(${o.id},'Processing')">${t('startProcessing')}</button>`,
+    Processing:`<button class="btn btn-primary btn-sm" onclick="setStatus(${o.id},'Shipped')">${t('markShipped')}</button>`,
+    Shipped:   `<button class="btn btn-primary btn-sm" onclick="setStatus(${o.id},'Delivered')">${t('markDelivered')}</button>`,
+  };
+  return (map[o.status]||'') + `<button class="btn btn-danger btn-sm" onclick="setStatus(${o.id},'Cancelled')">${t('cancel')}</button>`;
+}
+
+async function setStatus(id, status) {
+  try {
+    await apiFetch('/orders/'+id+'/status',{method:'PUT',body:JSON.stringify({status})});
+    toast('Order updated to '+status+'!');
+    loadOrders();
+  } catch(e) { toast(e.message,'err'); }
+}
+</script>
+</body>
+</html>

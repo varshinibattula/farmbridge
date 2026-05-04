@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FarmBridge - Checkout</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div id="nb"></div><div id="toasts"></div>
+
+<!-- CHECKOUT PAGE -->
+<div id="checkoutPage" style="display:none">
+  <div class="checkout-grid">
+    <!-- Left: form -->
+    <div>
+      <a class="back-link" onclick="history.back()">← <span>Back to Cart</span></a>
+      <h1 style="font-family:var(--font-display);font-size:2rem;margin-bottom:24px" data-i18n="checkoutTitle">Checkout</h1>
+
+      <!-- Delivery Address -->
+      <div class="checkout-sect">
+        <div class="checkout-sect-title">📍 <span data-i18n="deliveryAddress">Delivery Address</span></div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="fullAddr">Full Delivery Address *</label>
+          <textarea id="addr" class="form-textarea" rows="3" placeholder="Enter your full delivery address…"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="orderNotes">Order Notes (Optional)</label>
+          <textarea id="notes" class="form-textarea" rows="2" data-i18n="orderNotesPh" placeholder="Any special instructions for the farmer…"></textarea>
+        </div>
+      </div>
+
+      <!-- Delivery info -->
+      <div class="checkout-sect">
+        <div class="checkout-sect-title">🚚 <span data-i18n="deliveryInfo">Delivery Information</span></div>
+        <div class="checkout-info-list">
+          <div class="checkout-info-item"><span>✓</span><span data-i18n="freeDelivery">Free delivery on all orders</span></div>
+          <div class="checkout-info-item"><span>✓</span><span data-i18n="farmerConfirm">Farmer will confirm your order within 24 hours</span></div>
+          <div class="checkout-info-item"><span>✓</span><span data-i18n="notifStep">You'll receive notifications at every step</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: summary -->
+    <div>
+      <div class="summary-box" style="top:80px">
+        <div class="summary-title">🌱 <span data-i18n="orderSummary">Order Summary</span></div>
+        <div id="orderItems" style="margin-bottom:14px"></div>
+        <div class="summary-divider"></div>
+        <div class="summary-row"><span data-i18n="subtotal">Subtotal</span><span>₹<span id="subtotal">0</span></span></div>
+        <div class="summary-row"><span data-i18n="delivery">Delivery</span><span class="free" data-i18n="free">Free</span></div>
+        <div class="summary-divider"></div>
+        <div class="summary-total"><span data-i18n="total">Total</span><span class="grand" style="color:var(--g600)">₹<span id="grandTotal">0</span></span></div>
+        <button class="btn btn-primary btn-full" style="margin-top:20px" id="placeBtn" onclick="placeOrder()">
+          ✓ <span data-i18n="placeOrder">Place Order</span> — ₹<span id="btnAmt">0</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SUCCESS PAGE -->
+<div id="successPage" style="display:none">
+  <div class="success-page">
+    <div>
+      <div class="success-icon">✓</div>
+      <h2 style="font-family:var(--font-display);font-size:2.2rem;margin-bottom:12px" data-i18n="orderPlaced">Order Placed!</h2>
+      <p style="color:var(--txt2);max-width:420px;margin:0 auto 8px" data-i18n="orderSuccessMsg">Your order has been placed successfully. The farmer will confirm it shortly.</p>
+      <p style="color:var(--txt3);font-size:.87rem;margin-bottom:28px" data-i18n="orderSuccessSub">You'll receive a notification when your order status changes.</p>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+        <a href="orders.html" class="btn btn-primary btn-lg" data-i18n="viewMyOrders">View My Orders</a>
+        <a href="shop.html"   class="btn btn-outline btn-lg" data-i18n="continueShopping">Continue Shopping</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../js/main.js"></script>
+<script>
+const user=requireAuth('buyer');
+if(user){document.getElementById('nb').innerHTML=buildNav('buyer');translatePage();loadNotifBadge();init();}
+
+async function init(){
+  try {
+    const items=await apiFetch('/orders/cart');
+    if(!items.length){location.href='cart.html';return;}
+    const me=await apiFetch('/auth/me');
+    if(me.address) document.getElementById('addr').value=me.address;
+    const total=items.reduce((s,i)=>s+i.price*i.quantity,0);
+    document.getElementById('orderItems').innerHTML=items.map(i=>`
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <img src="${i.image_url||'https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=100'}"
+             style="width:48px;height:48px;border-radius:9px;object-fit:cover;background:var(--cream)"
+             onerror="this.src='https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=100'">
+        <div style="flex:1">
+          <div style="font-weight:600;font-size:.88rem">${i.name}</div>
+          <div style="font-size:.78rem;color:var(--txt3)">${i.quantity} × ₹${i.price}</div>
+        </div>
+        <div style="font-weight:700;color:var(--g600)">₹${(i.price*i.quantity).toFixed(2)}</div>
+      </div>`).join('');
+    document.getElementById('subtotal').textContent=total.toFixed(2);
+    document.getElementById('grandTotal').textContent=total.toFixed(2);
+    document.getElementById('btnAmt').textContent=total.toFixed(2);
+    document.getElementById('checkoutPage').style.display='block';
+  } catch(e){toast(e.message,'err');}
+}
+
+async function placeOrder(){
+  const addr=document.getElementById('addr').value.trim();
+  const notes=document.getElementById('notes').value.trim();
+  if(!addr) return toast('Please enter delivery address','err');
+  const btn=document.getElementById('placeBtn'); btn.disabled=true; btn.textContent='Placing order…';
+  try {
+    await apiFetch('/orders/place',{method:'POST',body:JSON.stringify({delivery_address:addr,order_notes:notes})});
+    document.getElementById('checkoutPage').style.display='none';
+    document.getElementById('successPage').style.display='block';
+  } catch(e){toast(e.message,'err');btn.disabled=false;btn.innerHTML='✓ <span>Place Order</span> — ₹'+document.getElementById('grandTotal').textContent;}
+}
+</script>
+</body>
+</html>

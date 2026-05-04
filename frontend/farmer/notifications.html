@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FarmBridge - Notifications</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div id="nb"></div><div id="toasts"></div>
+
+<div class="section">
+  <div class="notif-page" style="max-width:700px;margin:0 auto;padding:0">
+    <div class="notif-hd">
+      <div>
+        <h1 style="font-family:var(--font-display);font-size:1.9rem" data-i18n="notifTitle">Notifications</h1>
+        <p style="color:var(--txt3);font-size:.84rem;margin-top:3px" id="unreadCount"></p>
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="markAll()" data-i18n="markAllRead">✓ Mark all read</button>
+    </div>
+    <div id="notifList"></div>
+  </div>
+</div>
+
+<script src="../js/main.js"></script>
+<script>
+const user = requireAuth('farmer');
+if (user) { document.getElementById('nb').innerHTML=buildNav('farmer'); translatePage(); loadNotifs(); }
+
+let notifs=[];
+async function loadNotifs() {
+  try {
+    notifs = await apiFetch('/orders/notifications');
+    const unread = notifs.filter(n=>!n.is_read).length;
+    document.getElementById('unreadCount').textContent = unread + ' ' + t('unread');
+    const dot=document.getElementById('notifDot');
+    if (dot&&unread>0){dot.style.display='flex';dot.textContent=unread>9?'9+':unread;}
+    renderNotifs();
+  } catch(e) { toast(e.message,'err'); }
+}
+function renderNotifs() {
+  const el=document.getElementById('notifList');
+  if (!notifs.length) { el.innerHTML='<div class="empty"><div class="empty-icon">🔔</div><div class="empty-title">No notifications</div></div>'; return; }
+  el.innerHTML = notifs.map(n=>`
+    <div class="notif-item${n.is_read?'':' unread'}" onclick="markOne(${n.id},this)">
+      <div class="ni-icon">${n.title.includes('Order')?'🛒':'📣'}</div>
+      <div>
+        <div class="ni-title">${n.title}</div>
+        <div class="ni-msg">${n.message}</div>
+        <div class="ni-time">${new Date(n.created_at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div>
+      </div>
+    </div>`).join('');
+}
+async function markOne(id, el) {
+  await apiFetch('/orders/notifications/'+id+'/read',{method:'PUT'});
+  el.classList.remove('unread');
+}
+async function markAll() {
+  try {
+    await apiFetch('/orders/notifications/read-all',{method:'PUT'});
+    toast('All marked as read'); loadNotifs();
+  } catch(e) { toast(e.message,'err'); }
+}
+</script>
+</body>
+</html>

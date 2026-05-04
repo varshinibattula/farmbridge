@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FarmBridge - Dashboard</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div id="nb"></div><div id="toasts"></div>
+
+<!-- Dash hero banner -->
+<div class="dash-hero">
+  <p data-i18n="welcomeBack">Welcome back,</p>
+  <h1 id="farmerName">…</h1>
+</div>
+
+<!-- Stats -->
+<div class="stats-row" id="statsRow">
+  <div class="stat-card"><div class="stat-icon si-green">📦</div><div class="stat-num" id="sProducts">-</div><div class="stat-label" data-i18n="totalProducts">Total Products</div><div class="stat-sub" id="sStock">-</div></div>
+  <div class="stat-card"><div class="stat-icon si-blue">🛒</div><div class="stat-num" id="sOrders">-</div><div class="stat-label" data-i18n="totalOrders">Total Orders</div><div class="stat-sub" id="sPending">-</div></div>
+  <div class="stat-card"><div class="stat-icon si-orange">💰</div><div class="stat-num" id="sRev">₹0</div><div class="stat-label" data-i18n="totalRevenue">Total Revenue</div><div class="stat-sub">All time</div></div>
+  <div class="stat-card"><div class="stat-icon si-purple">👥</div><div class="stat-num" id="sBuyers">0</div><div class="stat-label" data-i18n="uniqueBuyers">Unique Buyers</div><div class="stat-sub">Total customers</div></div>
+</div>
+
+<div class="section" style="padding-top:16px">
+  <div class="two-col">
+    <!-- Recent Orders -->
+    <div>
+      <div class="section-header">
+        <h2 class="section-title" data-i18n="recentOrders">Recent Orders</h2>
+        <a href="orders.html" class="btn btn-outline btn-sm" data-i18n="viewAll">View all →</a>
+      </div>
+      <div id="recentOrders">
+        <div class="empty"><div class="empty-icon">🛒</div><div class="empty-title" data-i18n="noOrdersYet">No orders yet</div></div>
+      </div>
+    </div>
+
+    <!-- Right column -->
+    <div>
+      <!-- Quick Actions -->
+      <div class="quick-actions-card" style="margin-bottom:20px">
+        <div class="qa-title" data-i18n="quickActions">Quick Actions</div>
+        <a href="products.html" class="qa-item"><div class="qa-icon">📦</div><span data-i18n="manageProducts">Manage Products</span></a>
+        <a href="orders.html"   class="qa-item"><div class="qa-icon">🛒</div><span data-i18n="viewOrders">View Orders</span></a>
+        <a href="#"             class="qa-item"><div class="qa-icon">🏡</div><span data-i18n="editFarmProfile">Edit Farm Profile</span></a>
+        <a href="notifications.html" class="qa-item"><div class="qa-icon">🔔</div><span data-i18n="notifications">Notifications</span></a>
+      </div>
+
+      <!-- My Products preview -->
+      <div class="quick-actions-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+          <div class="qa-title" style="margin:0" data-i18n="myProducts">My Products</div>
+          <a href="products.html" class="btn btn-outline btn-sm">Manage</a>
+        </div>
+        <div id="prodPreview"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../js/main.js"></script>
+<script>
+const user = requireAuth('farmer');
+if (user) {
+  document.getElementById('nb').innerHTML = buildNav('farmer');
+  document.getElementById('farmerName').textContent = user.name;
+  translatePage(); loadNotifBadge(); loadDash();
+}
+
+async function loadDash() {
+  try {
+    const [prods, orders] = await Promise.all([apiFetch('/products/my'), apiFetch('/orders/incoming')]);
+
+    document.getElementById('sProducts').textContent = prods.length;
+    document.getElementById('sStock').textContent = prods.filter(p=>p.stock_quantity>0).length + ' ' + t('inStock2');
+    document.getElementById('sOrders').textContent = orders.length;
+    document.getElementById('sPending').textContent = orders.filter(o=>o.status==='Pending').length + ' pending';
+    const rev = orders.filter(o=>o.status!=='Cancelled').reduce((s,o)=>s+parseFloat(o.total_amount),0);
+    document.getElementById('sRev').textContent = '₹'+rev.toFixed(0);
+    document.getElementById('sBuyers').textContent = new Set(orders.map(o=>o.buyer_id)).size;
+
+    // Recent orders
+    const el = document.getElementById('recentOrders');
+    if (!orders.length) {
+      el.innerHTML='<div class="empty"><div class="empty-icon">🛒</div><div class="empty-title">No orders yet</div></div>';
+    } else {
+      el.innerHTML = orders.slice(0,5).map(o=>`
+        <div class="order-card" style="border-left-color:${statusColor(o.status)}">
+          <div class="oc-head">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="oc-id">Order #${o.id}</span>
+              <span class="status s-${o.status}">${o.status}</span>
+            </div>
+            <span class="oc-amount">₹${parseFloat(o.total_amount).toFixed(2)}</span>
+          </div>
+          <div class="oc-buyer">👤 ${o.buyer_name} · ${timeAgo(o.created_at)}</div>
+        </div>`).join('');
+    }
+
+    // Products preview
+    const pe = document.getElementById('prodPreview');
+    if (!prods.length) {
+      pe.innerHTML='<div class="empty"><div class="empty-icon">📦</div><div class="empty-title">No products yet</div><a href="products.html" class="btn btn-primary btn-sm" style="margin-top:12px">Add Products</a></div>';
+    } else {
+      pe.innerHTML = prods.slice(0,3).map(p=>`
+        <div class="pli">
+          <img class="pli-img" src="${p.image_url||defImg(p.category)}" onerror="this.src='${defImg(p.category)}'">
+          <div class="pli-info">
+            <div class="pli-name">${p.name}</div>
+            <div class="pli-meta">${p.category} · ${p.stock_quantity} ${t('inStock2')}</div>
+          </div>
+          <span class="badge ${p.stock_quantity>0?'badge-green':'badge-red'}" style="font-size:.72rem">${p.stock_quantity>0?t('inStock'):t('outOfStock')}</span>
+          <div class="pli-price">₹${p.price}/${p.unit}</div>
+        </div>`).join('');
+    }
+  } catch(e) { toast(e.message,'err'); }
+}
+</script>
+</body>
+</html>

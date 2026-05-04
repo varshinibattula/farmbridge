@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FarmBridge - Sign In</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="toasts"></div>
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="auth-logo-icon">🌱</div>
+      <h1>Farm<span>Bridge</span></h1>
+      <p>Farm to Table Marketplace</p>
+      <div class="lang-sw" style="justify-content:center;margin-top:10px">
+        <button class="lang-btn active" data-lang="en" onclick="setLang('en')">EN</button>
+        <button class="lang-btn" data-lang="te" onclick="setLang('te')">TE</button>
+        <button class="lang-btn" data-lang="hi" onclick="setLang('hi')">HI</button>
+      </div>
+    </div>
+
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tabLogin" onclick="switchTab('login')">Sign In</button>
+      <button class="auth-tab" id="tabReg" onclick="switchTab('reg')">Register</button>
+    </div>
+
+    <!-- LOGIN -->
+    <div id="loginSection">
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input type="email" id="lEmail" class="form-input" placeholder="your@email.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input type="password" id="lPass" class="form-input" placeholder="••••••••">
+      </div>
+      <button class="btn btn-primary btn-full" id="loginBtn" onclick="doLogin()">Sign In →</button>
+      <p style="text-align:center;font-size:.78rem;color:var(--txt3);margin-top:14px">
+        Demo: <b>farmer@test.com</b> or <b>buyer@test.com</b> | pass: <b>password123</b>
+      </p>
+    </div>
+
+    <!-- REGISTER -->
+    <div id="regSection" style="display:none">
+      <div class="form-group">
+        <label class="form-label" data-i18n="iAm">I am a…</label>
+        <div class="role-picker">
+          <label class="role-opt sel" id="roleFarmer">
+            <input type="radio" name="role" value="farmer" checked>
+            <div class="role-emoji">🌾</div>
+            <div class="role-nm" data-i18n="farmer">Farmer</div>
+            <div class="role-desc" data-i18n="sellProduce">Sell your produce</div>
+          </label>
+          <label class="role-opt" id="roleBuyer">
+            <input type="radio" name="role" value="buyer">
+            <div class="role-emoji">🛒</div>
+            <div class="role-nm" data-i18n="buyer">Buyer</div>
+            <div class="role-desc" data-i18n="buyProduce">Buy fresh produce</div>
+          </label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Full Name *</label>
+        <input type="text" id="rName" class="form-input" placeholder="Your full name">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email *</label>
+        <input type="email" id="rEmail" class="form-input" placeholder="your@email.com">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Password *</label>
+          <input type="password" id="rPass" class="form-input" placeholder="Min 6 chars">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Phone</label>
+          <input type="tel" id="rPhone" class="form-input" placeholder="9876543210">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">City / Address</label>
+        <input type="text" id="rAddr" class="form-input" placeholder="Guntur, AP">
+      </div>
+      <button class="btn btn-primary btn-full" id="regBtn" onclick="doRegister()">Create Account →</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/main.js"></script>
+<script>
+  translatePage();
+  const u = getUser();
+  if (u) location.href = u.role === 'farmer' ? '/farmer/dashboard.html' : '/buyer/shop.html';
+
+  const urlP = new URLSearchParams(location.search);
+  if (urlP.get('role') === 'farmer') { switchTab('reg'); selectRole('farmer'); }
+
+  function switchTab(tab) {
+    document.getElementById('loginSection').style.display = tab==='login'?'block':'none';
+    document.getElementById('regSection').style.display   = tab==='reg'  ?'block':'none';
+    document.getElementById('tabLogin').classList.toggle('active', tab==='login');
+    document.getElementById('tabReg').classList.toggle('active', tab==='reg');
+  }
+  function selectRole(r) {
+    document.querySelectorAll('.role-opt').forEach(o=>o.classList.remove('sel'));
+    document.getElementById('role'+r.charAt(0).toUpperCase()+r.slice(1)).classList.add('sel');
+    document.querySelector(`input[value="${r}"]`).checked=true;
+  }
+  document.querySelectorAll('.role-opt').forEach(o=>o.addEventListener('click',()=>{
+    document.querySelectorAll('.role-opt').forEach(x=>x.classList.remove('sel'));
+    o.classList.add('sel');
+  }));
+
+  async function doLogin() {
+    const email=document.getElementById('lEmail').value.trim();
+    const pass =document.getElementById('lPass').value;
+    if(!email||!pass) return toast('Please fill all fields','err');
+    const btn=document.getElementById('loginBtn'); btn.textContent='Signing in…'; btn.disabled=true;
+    try {
+      const d = await apiFetch('/auth/login',{method:'POST',body:JSON.stringify({email,password:pass})});
+      setAuth(d.token,d.user); toast('Welcome back, '+d.user.name+'!');
+      setTimeout(()=>{ location.href=d.user.role==='farmer'?'/farmer/dashboard.html':'/buyer/shop.html'; },600);
+    } catch(e) { toast(e.message,'err'); btn.textContent='Sign In →'; btn.disabled=false; }
+  }
+  async function doRegister() {
+    const name=document.getElementById('rName').value.trim();
+    const email=document.getElementById('rEmail').value.trim();
+    const pass=document.getElementById('rPass').value;
+    const phone=document.getElementById('rPhone').value.trim();
+    const addr=document.getElementById('rAddr').value.trim();
+    const role=document.querySelector('input[name="role"]:checked')?.value||'buyer';
+    if(!name||!email||!pass) return toast('Please fill required fields','err');
+    if(pass.length<6) return toast('Password min 6 characters','err');
+    const btn=document.getElementById('regBtn'); btn.textContent='Creating…'; btn.disabled=true;
+    try {
+      const d=await apiFetch('/auth/register',{method:'POST',body:JSON.stringify({name,email,password:pass,role,phone,address:addr})});
+      setAuth(d.token,d.user); toast('Welcome, '+name+'!');
+      setTimeout(()=>{ location.href=d.user.role==='farmer'?'/farmer/dashboard.html':'/buyer/shop.html'; },600);
+    } catch(e) { toast(e.message,'err'); btn.textContent='Create Account →'; btn.disabled=false; }
+  }
+  document.addEventListener('keydown',e=>{ if(e.key==='Enter'){ if(document.getElementById('loginSection').style.display!=='none') doLogin(); else doRegister(); }});
+</script>
+</body>
+</html>

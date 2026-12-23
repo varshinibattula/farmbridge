@@ -1,10 +1,11 @@
+require('dotenv').config();
 const mysql = require('mysql2');
 
 // ⚠️  CHANGE password TO YOUR MYSQL ROOT PASSWORD
 const pool = mysql.createPool({
     host: 'localhost',
     user: 'root',
-    password: 'varshini77,@',   // ← edit this line
+    password: process.env.DB_PASSWORD,
     database: 'farmbridge',
     waitForConnections: true,
     connectionLimit: 10,
